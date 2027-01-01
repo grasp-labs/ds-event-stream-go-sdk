@@ -7,7 +7,7 @@ Name | Type | Description | Notes
 **Id** | **uuid.UUID** | Unique identifier for the event. | 
 **SessionId** | **uuid.UUID** | Correlation/session identifier. | 
 **RequestId** | **uuid.UUID** | Upstream request identifier. | 
-**TenantId** | **uuid.UUID** | Tenant identifier. | 
+**TenantId** | **uuid.UUID** | Tenant identifier. Null when it is unknown. | 
 **OwnerId** | Pointer to [**uuid.UUID**](uuid.UUID.md) | Optional owner id. | [optional] 
 **EventType** | [**uuid.UUID**](uuid.UUID.md) | Event type. | 
 **EventSource** | [**uuid.UUID**](uuid.UUID.md) | Logical source of the event. | 

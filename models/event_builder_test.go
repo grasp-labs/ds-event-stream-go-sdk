@@ -94,21 +94,16 @@ func TestEventBuilder_NilMetadata(t *testing.T) {
 	assert.Contains(t, err.Error(), "metadata cannot be nil")
 }
 
-func TestEventBuilder_ZeroValueTenantId(t *testing.T) {
-	event, err := NewEventBuilder(
-		"test.event",
-		"test-service",
-		"test-user",
-		uuid.Nil, // zero-value UUID
-		uuid.New(),
-		uuid.New(),
-		map[string]string{"key": "value"},
-		"d41d8cd98f00b204e9800998ecf8427e",
-	).Build()
+func TestEventBuilder_UnknownTenantIsNull(t *testing.T) {
+	event, err := NewEventBuilder("t", "s", "c", uuid.Nil, uuid.New(), uuid.New(), map[string]string{}, "").Build()
+	require.NoError(t, err)
+	raw, err := event.AsJSON()
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"tenant_id":null`)
 
-	assert.Error(t, err)
-	assert.Nil(t, event)
-	assert.Contains(t, err.Error(), "tenant_id cannot be zero-value UUID")
+	var read EventJson
+	require.NoError(t, json.Unmarshal(raw, &read))
+	assert.Equal(t, uuid.Nil, read.TenantId)
 }
 
 func TestEventBuilder_ZeroValueSessionId(t *testing.T) {
@@ -169,17 +164,6 @@ func TestEventBuilder_IdAndTimestamp(t *testing.T) {
 	assert.ErrorContains(t, err, "id cannot be zero-value UUID")
 	_, err = builder().WithTimestamp(time.Time{}).Build()
 	assert.ErrorContains(t, err, "timestamp cannot be zero")
-}
-
-func TestEventBuilder_WithoutTenant(t *testing.T) {
-	event, err := builder().WithoutTenant().Build()
-	require.NoError(t, err)
-	raw, err := event.AsJSON()
-	require.NoError(t, err)
-
-	var read EventJson
-	require.NoError(t, json.Unmarshal(raw, &read))
-	assert.Equal(t, uuid.Nil, read.TenantId)
 }
 
 func TestEventBuilder_Parent(t *testing.T) {

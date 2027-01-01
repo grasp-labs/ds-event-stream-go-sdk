@@ -269,7 +269,7 @@ event, err := models.NewEventBuilder(
     eventType,      // string (min length: 1)
     eventSource,    // string (min length: 1)
     createdBy,      // string (min length: 1)
-    tenantId,       // uuid.UUID (non-zero)
+    tenantId,       // uuid.UUID (uuid.Nil when unknown, sent as null)
     sessionId,      // uuid.UUID (non-zero)
     requestId,      // uuid.UUID (non-zero)
     metadata,       // map[string]string (non-nil)
@@ -280,7 +280,6 @@ event, err := models.NewEventBuilder(
   WithId(id).                  // optional, a new id otherwise
   WithTimestamp(time).         // optional, now otherwise
   WithParent(parent).          // optional, lineage of the run that started this one
-  WithoutTenant().             // only for an event that belongs to no tenant
   Build()
 ```
 
