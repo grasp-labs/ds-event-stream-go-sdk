@@ -97,6 +97,9 @@
       "type": ["string", "null"],
       "format": "uri",
       "description": "Optional URI to external context."
+    },
+    "parent": {
+      "description": "Lineage of the run that started this one. Absent otherwise."
     }
   },
   "required": [

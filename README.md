@@ -62,7 +62,7 @@ func main() {
         uuid.New(),                                       // sessionId
         uuid.New(),                                       // requestId
         map[string]string{"version": "1.0"},            // metadata
-        "5d41402abc4b2a76b9719d911017c592",             // md5Hash (MD5 of payload)
+        "",                                              // md5Hash ("" = auto-computed by Build())
     ).WithPayload(map[string]interface{}{
         "userId": 123,
         "email":  "user@example.com",
@@ -223,6 +223,25 @@ config := dskafka.Config{
 }
 ```
 
+### Logging
+
+By default, the SDK produces **no log output**. Internal errors (failed sends,
+read errors, offset failures, etc.) are silently dropped unless you opt in by
+implementing the `dskafka.Logger` interface and setting it on `Config.Logger`:
+
+```go
+type Logger interface {
+    Error(ctx context.Context, format string, args ...any)
+}
+```
+
+```go
+config := dskafka.Config{
+    // ...
+    Logger: myAppLogger{}, // routes SDK errors through your own application's logger
+}
+```
+
 ## API Reference
 
 ### Producer Methods
@@ -254,10 +273,13 @@ event, err := models.NewEventBuilder(
     sessionId,      // uuid.UUID (non-zero)
     requestId,      // uuid.UUID (non-zero)
     metadata,       // map[string]string (non-nil)
-    md5Hash,        // string (32-char hex, required if payload is set)
+    md5Hash,        // string (32-char hex, or "" to have Build() compute it)
 ).WithPayload(payload).        // optional
   WithMessage("msg").          // optional
   WithTags(tags).              // optional
+  WithId(id).                  // optional, a new id otherwise
+  WithTimestamp(time).         // optional, now otherwise
+  WithParent(parent).          // optional, lineage of the run that started this one
   Build()
 ```
 
@@ -274,10 +296,11 @@ type EventJson struct {
     EventType   string                     `json:"event_type"`
     EventSource string                     `json:"event_source"`
     CreatedBy   string                     `json:"created_by"`
-    Md5Hash     string                     `json:"md5_hash"`
+    Md5Hash     *string                    `json:"md5_hash,omitempty"`
     Metadata    map[string]string          `json:"metadata"`
     Timestamp   time.Time                  `json:"timestamp"`
     Payload     interface{}                `json:"payload,omitempty"`
+    Parent      interface{}                `json:"parent,omitempty"`
     Message     *string                    `json:"message,omitempty"`
     Tags        *map[string]string         `json:"tags,omitempty"`
     // ... other fields

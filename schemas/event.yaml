@@ -99,6 +99,9 @@ components:
           format: uri
           nullable: true
           description: Optional URI to external context.
+        parent:
+          nullable: true
+          description: Lineage of the run that started this one. Absent otherwise.
       required:
         - id
         - session_id

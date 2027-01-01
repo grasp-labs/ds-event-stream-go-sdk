@@ -50,6 +50,9 @@ type EventJson struct {
 	// Optional owner id.
 	OwnerId *string `json:"owner_id,omitempty" yaml:"owner_id,omitempty" mapstructure:"owner_id,omitempty"`
 
+	// Lineage of the run that started this one. Absent otherwise.
+	Parent interface{} `json:"parent,omitempty" yaml:"parent,omitempty" mapstructure:"parent,omitempty"`
+
 	// JSON body of the event (can be object, array, or any valid JSON).
 	Payload interface{} `json:"payload,omitempty" yaml:"payload,omitempty" mapstructure:"payload,omitempty"`
 

@@ -3,6 +3,7 @@ package models
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -144,6 +145,62 @@ func TestEventBuilder_ZeroValueRequestId(t *testing.T) {
 	assert.Contains(t, err.Error(), "request_id cannot be zero-value UUID")
 }
 
+func builder() *EventBuilder {
+	return NewEventBuilder("test.event", "test-service", "test-user",
+		uuid.New(), uuid.New(), uuid.New(), map[string]string{}, "")
+}
+
+func TestEventBuilder_IdAndTimestamp(t *testing.T) {
+	id := uuid.New()
+	at := time.Date(2027, 1, 1, 13, 0, 0, 0, time.FixedZone("CET", 3600))
+	build := func(b *EventBuilder) string {
+		event, err := b.WithId(id).WithTimestamp(at).WithPayload("p").Build()
+		require.NoError(t, err)
+		assert.Equal(t, id, event.Id())
+		assert.Equal(t, at.UTC(), event.Timestamp())
+		raw, err := event.AsJSON()
+		require.NoError(t, err)
+		return string(raw)
+	}
+	b := builder()
+	assert.Equal(t, build(b), build(b), "an event sent again is the same event")
+
+	_, err := builder().WithId(uuid.Nil).Build()
+	assert.ErrorContains(t, err, "id cannot be zero-value UUID")
+	_, err = builder().WithTimestamp(time.Time{}).Build()
+	assert.ErrorContains(t, err, "timestamp cannot be zero")
+}
+
+func TestEventBuilder_Parent(t *testing.T) {
+	const parent = `{"run_id":"r","root_run_id":"r","posture":"plan","spawn_depth":0}`
+	event, err := builder().WithParent(json.RawMessage(parent)).Build()
+	require.NoError(t, err)
+	raw, err := event.AsJSON()
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"parent":`+parent)
+
+	var read EventJson
+	require.NoError(t, json.Unmarshal(raw, &read))
+	got, err := json.Marshal(read.Parent)
+	require.NoError(t, err)
+	assert.JSONEq(t, parent, string(got))
+
+	event, err = builder().Build()
+	require.NoError(t, err)
+	raw, err = event.AsJSON()
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), `"parent"`)
+}
+
+func TestEventBuilder_HashFollowsTheEvent(t *testing.T) {
+	b := builder()
+	first, err := b.WithPayload("one").Build()
+	require.NoError(t, err)
+	second, err := b.WithPayload("two").Build()
+	require.NoError(t, err)
+	assert.NotEqual(t, first.Md5Hash(), second.Md5Hash())
+}
+
 func TestEventBuilder_EmptyMd5Hash(t *testing.T) {
 	event, err := NewEventBuilder(
 		"test.event",
@@ -156,13 +213,13 @@ func TestEventBuilder_EmptyMd5Hash(t *testing.T) {
 		"",
 	).WithPayload(map[string]interface{}{"data": "test"}).Build()
 
-	assert.Error(t, err)
-	assert.Nil(t, event)
-	assert.Contains(t, err.Error(), "md5_hash must be a valid 32-character hex string")
+	require.NoError(t, err)
+	require.NotNil(t, event)
+	assert.Regexp(t, "^[A-Fa-f0-9]{32}$", event.Md5Hash())
 }
 
 func TestEventBuilder_EmptyMd5HashWithoutPayload(t *testing.T) {
-	// MD5 hash should be optional when payload is nil
+	// v1 consumers refuse an event without a hash, whether or not it has a payload.
 	event, err := NewEventBuilder(
 		"test.event",
 		"test-service",
@@ -174,8 +231,8 @@ func TestEventBuilder_EmptyMd5HashWithoutPayload(t *testing.T) {
 		"",
 	).Build()
 
-	assert.NoError(t, err)
-	assert.NotNil(t, event)
+	require.NoError(t, err)
+	assert.Regexp(t, "^[A-Fa-f0-9]{32}$", event.Md5Hash())
 }
 
 func TestEventBuilder_InvalidMd5HashFormat(t *testing.T) {

@@ -1,6 +1,8 @@
 package models
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -47,7 +49,10 @@ type EventBuilder struct {
 //   - sessionId: UUID identifying the session (cannot be zero-value)
 //   - requestId: UUID for request correlation (cannot be zero-value)
 //   - metadata: Key-value metadata (cannot be nil, use empty map if none)
-//   - md5Hash: MD5 hash of payload (required only if payload is not null, must be 32-char hex string)
+//   - md5Hash: MD5 hash of the event (32-char hex string), or "" to have Build compute it
+//
+// The event gets a new id and the current time, unless WithId and WithTimestamp
+// set them.
 //
 // Example:
 //
@@ -59,7 +64,7 @@ type EventBuilder struct {
 //	    uuid.New(),
 //	    uuid.New(),
 //	    map[string]string{"version": "1.0"},
-//	    "d41d8cd98f00b204e9800998ecf8427e",
+//	    "",
 //	).WithPayload(map[string]interface{}{"userId": 123}).
 //	  WithMessage("User registered").
 //	  WithTags(map[string]string{"team": "auth"}).
@@ -94,6 +99,24 @@ func NewEventBuilder(
 			Timestamp:   time.Now().UTC(),
 		},
 	}
+}
+
+// WithId sets the id of an event that already has one, such as one sent again.
+func (b *EventBuilder) WithId(id uuid.UUID) *EventBuilder {
+	b.json.Id = id
+	return b
+}
+
+// WithTimestamp sets when the event happened, for one sent later or again.
+func (b *EventBuilder) WithTimestamp(timestamp time.Time) *EventBuilder {
+	b.json.Timestamp = timestamp.UTC()
+	return b
+}
+
+// WithParent sets the lineage of the run that started this one.
+func (b *EventBuilder) WithParent(parent interface{}) *EventBuilder {
+	b.json.Parent = parent
+	return b
 }
 
 // WithMessage sets an optional human-readable message.
@@ -154,9 +177,13 @@ func (b *EventBuilder) WithTags(tags map[string]string) *EventBuilder {
 //
 // Validation rules:
 //   - eventType, eventSource, createdBy must have length >= 1
-//   - tenantId, sessionId, requestId must not be zero-value UUIDs
+//   - id, tenantId, sessionId, requestId must not be zero-value UUIDs
+//   - timestamp must not be the zero time
 //   - metadata must not be nil
-//   - md5Hash is only required if payload is not null; when provided, must match pattern ^[A-Fa-f0-9]{32}$
+//   - md5Hash, when provided, must match pattern ^[A-Fa-f0-9]{32}$
+//
+// Without an md5Hash, Build computes one: the MD5 of the event's JSON without
+// it. Every event carries a hash, because v1 consumers refuse one that does not.
 //
 // Returns error if any validation fails.
 func (b *EventBuilder) Build() (*SealedEvent, error) {
@@ -169,6 +196,12 @@ func (b *EventBuilder) Build() (*SealedEvent, error) {
 	}
 	if len(b.json.CreatedBy) < 1 {
 		return nil, fmt.Errorf("created_by cannot be empty")
+	}
+	if b.json.Id == uuid.Nil {
+		return nil, fmt.Errorf("id cannot be zero-value UUID")
+	}
+	if b.json.Timestamp.IsZero() {
+		return nil, fmt.Errorf("timestamp cannot be zero")
 	}
 	if b.json.TenantId == uuid.Nil {
 		return nil, fmt.Errorf("tenant_id cannot be zero-value UUID")
@@ -183,14 +216,20 @@ func (b *EventBuilder) Build() (*SealedEvent, error) {
 		return nil, fmt.Errorf("metadata cannot be nil")
 	}
 
-	// MD5 hash is only required if payload is not null
-	if b.json.Payload != nil {
-		if b.json.Md5Hash == nil || !md5HashPattern.MatchString(*b.json.Md5Hash) {
-			return nil, fmt.Errorf("md5_hash must be a valid 32-character hex string")
+	event := b.json
+	if event.Md5Hash == nil {
+		raw, err := json.Marshal(&event)
+		if err != nil {
+			return nil, fmt.Errorf("compute md5_hash: %w", err)
 		}
+		sum := md5.Sum(raw)
+		hash := hex.EncodeToString(sum[:])
+		event.Md5Hash = &hash
+	} else if !md5HashPattern.MatchString(*event.Md5Hash) {
+		return nil, fmt.Errorf("md5_hash must be a valid 32-character hex string")
 	}
 
-	return &SealedEvent{json: b.json}, nil
+	return &SealedEvent{json: event}, nil
 }
 
 // Minimal getters needed for producer (partition key generation)
