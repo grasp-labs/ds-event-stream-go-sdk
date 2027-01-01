@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/grasp-labs/ds-event-stream-go-sdk/v2/models"
-	"github.com/grasp-labs/ds-go-kit/x/log"
 )
 
 // TestIntegrationSendEvent tests sending events to a real Kafka instance
@@ -23,8 +22,7 @@ func TestIntegrationSendEvent(t *testing.T) {
 	}
 
 	password := os.Getenv("DS_CONSUMPTION_INGRESS_V1_PASSWORD")
-	ctx := context.Background()
-	log.Info(ctx, "Password set: %v, length: %d", password != "", len(password))
+	t.Logf("Password set: %v, length: %d", password != "", len(password))
 
 	// Setup credentials
 	credentials := ClientCredentials{
@@ -43,8 +41,7 @@ func TestIntegrationSendEvent(t *testing.T) {
 	}
 	defer producer.Close()
 
-	// Create test event using validated constructor
-	event, err := models.NewEvent(
+	event, err := models.NewEventBuilder(
 		"integration.test.v1",                    // eventType
 		"integration-test",                       // eventSource
 		"integration-test",                       // createdBy
@@ -52,17 +49,14 @@ func TestIntegrationSendEvent(t *testing.T) {
 		uuid.New(),                               // sessionId
 		uuid.New(),                               // requestId
 		map[string]string{"test": "integration"}, // metadata
-		"d41d8cd98f00b204e9800998ecf8427e",       // md5Hash
-	)
+		"",                                       // md5Hash
+	).WithPayload(map[string]interface{}{
+		"test_message": "integration test",
+		"timestamp":    time.Now().Unix(),
+	}).Build()
 	if err != nil {
 		t.Fatalf("Failed to create test event: %v", err)
 	}
-
-	// Set optional payload
-	event.SetPayload(map[string]interface{}{
-		"test_message": "integration test",
-		"timestamp":    time.Now().Unix(),
-	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -115,7 +109,7 @@ func BenchmarkIntegrationSendEvent(b *testing.B) {
 
 	for i := 0; i < b.N; i++ {
 		// Create a new event for each iteration
-		event, err := models.NewEvent(
+		event, err := models.NewEventBuilder(
 			"benchmark.test.v1",                // eventType
 			"benchmark-test",                   // eventSource
 			"benchmark-test",                   // createdBy
@@ -123,15 +117,11 @@ func BenchmarkIntegrationSendEvent(b *testing.B) {
 			uuid.New(),                         // sessionId
 			uuid.New(),                         // requestId
 			map[string]string{"bench": "test"}, // metadata
-			"d41d8cd98f00b204e9800998ecf8427e", // md5Hash
-		)
+			"",                                 // md5Hash
+		).WithPayload(map[string]interface{}{"benchmark": true}).Build()
 		if err != nil {
 			b.Fatalf("Failed to create event: %v", err)
 		}
-
-		event.SetPayload(map[string]interface{}{
-			"benchmark": true,
-		})
 
 		err = producer.SendEvent(ctx, "benchmark-events", event)
 		if err != nil {

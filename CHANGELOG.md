@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2027-01-01
+
+### Added
+- `EventBuilder.WithId` and `WithTimestamp`, for an event that already has an id and a time,
+  such as one sent again. Without them both are still generated.
+- `parent` on the event, and `EventBuilder.WithParent`: the lineage of the run that started
+  this one.
+- `Config.Logger`, which takes the SDK's internal errors.
+
+### Changed
+- `EventBuilder.Build()` computes `md5_hash` when none is given: the MD5 of the event's JSON
+  without it. Every event now carries one, because v1 consumers refuse an event that does
+  not. It no longer fails on a payload without a hash, and it refuses a malformed hash with or
+  without a payload.
+- The SDK logs nothing unless `Config.Logger` is set. It used to log to stderr.
+- `Consumer.ReadEvent` and `ReadEventWithMessage` no longer report an expected read deadline
+  or cancellation as an error.
+- `ds-go-kit` is no longer a dependency.
+
+### Fixed
+- `Producer.SendEvent` stamps the Kafka message in UTC.
+
+### Security
+- `klauspost/compress` v1.20.2 and `golang.org/x/text` v0.39.0.
+
 ## [2.1.1] - 2026-03-20
 
 ### Fixed
