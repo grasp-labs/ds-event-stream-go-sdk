@@ -25,7 +25,8 @@ components:
         tenant_id:
           type: string
           format: uuid
-          description: Tenant identifier.
+          nullable: true
+          description: Tenant identifier. Null when it is unknown.
         owner_id:
           type: string
           nullable: true

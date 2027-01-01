@@ -21,9 +21,9 @@
       "description": "Upstream request identifier."
     },
     "tenant_id": {
-      "type": "string",
+      "type": ["string", "null"],
       "format": "uuid",
-      "description": "Tenant identifier."
+      "description": "Tenant identifier. Null when it is unknown."
     },
     "owner_id": {
       "type": ["string", "null"],

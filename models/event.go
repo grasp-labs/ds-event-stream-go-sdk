@@ -68,7 +68,7 @@ type EventJson struct {
 	// Optional string key/value tags.
 	Tags *map[string]string `json:"tags,omitempty" yaml:"tags,omitempty" mapstructure:"tags,omitempty"`
 
-	// Tenant identifier.
+	// Tenant identifier. Null when it is unknown.
 	TenantId uuid.UUID `json:"tenant_id" yaml:"tenant_id" mapstructure:"tenant_id"`
 
 	// Event timestamp.

@@ -269,7 +269,7 @@ event, err := models.NewEventBuilder(
     eventType,      // string (min length: 1)
     eventSource,    // string (min length: 1)
     createdBy,      // string (min length: 1)
-    tenantId,       // uuid.UUID (non-zero)
+    tenantId,       // uuid.UUID (uuid.Nil when unknown, sent as null)
     sessionId,      // uuid.UUID (non-zero)
     requestId,      // uuid.UUID (non-zero)
     metadata,       // map[string]string (non-nil)

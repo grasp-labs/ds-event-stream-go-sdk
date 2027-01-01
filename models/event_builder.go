@@ -14,6 +14,15 @@ import (
 // md5HashPattern is a compiled regex for validating MD5 hash format (32-character hex string)
 var md5HashPattern = regexp.MustCompile("^[A-Fa-f0-9]{32}$")
 
+// MarshalJSON writes an unknown tenant, uuid.Nil, as null.
+func (e EventJson) MarshalJSON() ([]byte, error) {
+	type plain EventJson
+	return json.Marshal(struct {
+		plain
+		TenantId uuid.NullUUID `json:"tenant_id"`
+	}{plain(e), uuid.NullUUID{UUID: e.TenantId, Valid: e.TenantId != uuid.Nil}})
+}
+
 // SealedEvent is a validated event ready to be sent to Kafka.
 // It wraps EventJson and ensures validation has occurred.
 // Use NewEventBuilder() to create sealed events for producers.
@@ -45,7 +54,7 @@ type EventBuilder struct {
 //   - eventType: Type identifier for the event (min length: 1)
 //   - eventSource: Source system that generated the event (min length: 1)
 //   - createdBy: User or system that created the event (min length: 1)
-//   - tenantId: UUID identifying the tenant (cannot be zero-value)
+//   - tenantId: UUID identifying the tenant (uuid.Nil when it is unknown, sent as null)
 //   - sessionId: UUID identifying the session (cannot be zero-value)
 //   - requestId: UUID for request correlation (cannot be zero-value)
 //   - metadata: Key-value metadata (cannot be nil, use empty map if none)
@@ -177,7 +186,7 @@ func (b *EventBuilder) WithTags(tags map[string]string) *EventBuilder {
 //
 // Validation rules:
 //   - eventType, eventSource, createdBy must have length >= 1
-//   - id, tenantId, sessionId, requestId must not be zero-value UUIDs
+//   - id, sessionId, requestId must not be zero-value UUIDs
 //   - timestamp must not be the zero time
 //   - metadata must not be nil
 //   - md5Hash, when provided, must match pattern ^[A-Fa-f0-9]{32}$
@@ -202,9 +211,6 @@ func (b *EventBuilder) Build() (*SealedEvent, error) {
 	}
 	if b.json.Timestamp.IsZero() {
 		return nil, fmt.Errorf("timestamp cannot be zero")
-	}
-	if b.json.TenantId == uuid.Nil {
-		return nil, fmt.Errorf("tenant_id cannot be zero-value UUID")
 	}
 	if b.json.SessionId == uuid.Nil {
 		return nil, fmt.Errorf("session_id cannot be zero-value UUID")
