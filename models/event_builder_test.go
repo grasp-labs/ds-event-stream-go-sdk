@@ -171,6 +171,17 @@ func TestEventBuilder_IdAndTimestamp(t *testing.T) {
 	assert.ErrorContains(t, err, "timestamp cannot be zero")
 }
 
+func TestEventBuilder_WithoutTenant(t *testing.T) {
+	event, err := builder().WithoutTenant().Build()
+	require.NoError(t, err)
+	raw, err := event.AsJSON()
+	require.NoError(t, err)
+
+	var read EventJson
+	require.NoError(t, json.Unmarshal(raw, &read))
+	assert.Equal(t, uuid.Nil, read.TenantId)
+}
+
 func TestEventBuilder_Parent(t *testing.T) {
 	const parent = `{"run_id":"r","root_run_id":"r","posture":"plan","spawn_depth":0}`
 	event, err := builder().WithParent(json.RawMessage(parent)).Build()

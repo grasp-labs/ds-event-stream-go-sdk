@@ -280,6 +280,7 @@ event, err := models.NewEventBuilder(
   WithId(id).                  // optional, a new id otherwise
   WithTimestamp(time).         // optional, now otherwise
   WithParent(parent).          // optional, lineage of the run that started this one
+  WithoutTenant().             // only for an event that belongs to no tenant
   Build()
 ```
 
